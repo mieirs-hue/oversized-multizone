@@ -1,0 +1,48 @@
+<div id="easy-sidepanel" class="sidepanel" aria-hidden="false">
+  <div class="sidepanel-header">
+    <h3>Easy Display</h3>
+    <button id="sp-toggle" class="sp-icon" aria-label="Toggle side panel">☰</button>
+  </div>
+
+  <div class="sidepanel-body">
+    <div class="sp-section">
+      <button id="btn-easy-run" class="sp-btn sp-btn-large sp-btn-primary" aria-label="Run full calibration sequence">GO GO EASY RUN</button>
+      <div class="sp-row">
+        <button id="btn-start-cal" class="sp-btn sp-btn-green" aria-label="Start calibration">Start Calibration</button>
+        <button id="btn-stop-cal" class="sp-btn sp-btn-red" aria-label="Stop calibration">Stop Calibration</button>
+      </div>
+      <div class="sp-row">
+        <button id="btn-run-solver" class="sp-btn" aria-label="Run solver">Run Solver</button>
+        <button id="btn-apply-transform" class="sp-btn" aria-label="Apply transform">Apply Transform</button>
+      </div>
+    </div>
+
+    <div class="sp-section">
+      <label class="sp-toggle" title="Show or hide calibration overlay">
+        <input id="toggle-overlay" type="checkbox" checked>
+        <span class="sp-toggle-slider"></span>
+        <span class="sp-toggle-label">Calibration Overlay</span>
+      </label>
+
+      <label class="sp-toggle" title="Show or hide residual vectors">
+        <input id="toggle-residuals" type="checkbox" checked>
+        <span class="sp-toggle-slider"></span>
+        <span class="sp-toggle-label">Residual Vectors</span>
+      </label>
+    </div>
+
+    <div class="sp-section">
+      <h4>Floorplan Editor</h4>
+      <button id="btn-floor-edit" class="sp-btn" aria-label="Toggle floorplan edit">Edit Floorplan</button>
+      <button id="btn-floor-save" class="sp-btn sp-btn-primary" aria-label="Save floorplan">Save Floorplan</button>
+      <div class="sp-note">Drag vertices on the map to correct geometry. Click Save to persist.</div>
+    </div>
+
+    <div class="sp-section sp-status" aria-live="polite">
+      <div class="status-row"><span class="status-dot off" id="dot-bridge"></span> Bridge</div>
+      <div class="status-row"><span class="status-dot off" id="dot-camera"></span> Camera</div>
+      <div class="status-row"><span class="status-dot off" id="dot-esp-a"></span> ESP32 A</div>
+      <div class="status-row"><span class="status-dot off" id="dot-esp-b"></span> ESP32 B</div>
+    </div>
+  </div>
+</div>

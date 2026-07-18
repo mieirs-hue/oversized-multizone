@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sentry Matrix Command Station</title>
+  <link rel="stylesheet" href="./sidepanel.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/examples/jsm/": "https://unpkg.com/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #091018;
+      --panel: #121c28;
+      --line: #284157;
+      --text: #d7e7f5;
+      --muted: #89a6bf;
+      --green: #38d27a;
+      --blue: #59b7ff;
+      --amber: #ffc857;
+      --red: #ff6b6b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top right, rgba(89, 183, 255, 0.16), transparent 28%),
+        radial-gradient(circle at bottom left, rgba(56, 210, 122, 0.1), transparent 24%),
+        var(--bg);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #main-display {
+      padding: 28px 360px 28px 28px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 20px;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    .status-box, .card, #hud-zone-banner, #floorplan-canvas {
+      background: rgba(18, 28, 40, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.02), 0 18px 40px rgba(0,0,0,0.25);
+    }
+
+    #hud-zone-banner {
+      padding: 26px;
+      font-size: clamp(1.4rem, 2vw, 2.1rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card { padding: 18px; }
+    .metric-val {
+      margin-top: 12px;
+      font-size: 2rem;
+      font-family: Consolas, monospace;
+      color: var(--amber);
+    }
+
+    .metric-sub {
+      margin-top: 6px;
+      color: var(--muted);
+      font-family: Consolas, monospace;
+      font-size: 0.9rem;
+    }
+
+    #floorplan-canvas {
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+      align-items: stretch;
+      min-height: 340px;
+    }
+
+    #canvas-container {
+      position: relative;
+      min-height: 340px;
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      background: #08121b;
+    }
+
+    #main-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #map {
+      position: relative;
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+      background:
+        linear-gradient(180deg, rgba(89,183,255,0.06), rgba(89,183,255,0.02)),
+        #07111a;
+      overflow: hidden;
+    }
+
+    .zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-align: center;
+      border-right: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .zone.zone1 { left: 0; width: 26%; background: rgba(56, 210, 122, 0.14); }
+    .zone.zone2 { left: 26%; width: 24%; background: rgba(89, 183, 255, 0.12); }
+    .zone.zone3 { left: 50%; width: 24%; background: rgba(255, 200, 87, 0.12); }
+    .zone.zone4 { right: 0; width: 26%; background: rgba(255, 107, 107, 0.12); border-right: 0; }
+
+    #target-marker {
+      position: absolute;
+      top: 20px;
+      left: 13%;
+      width: 22px;
+      height: 22px;
+      border: 3px solid #fff;
+      border-radius: 999px;
+      box-shadow: 0 0 0 8px rgba(255,255,255,0.08), 0 0 30px rgba(255,255,255,0.24);
+      transition: left 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    #map-meta {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+
+    .meta-row {
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(10, 18, 26, 0.8);
+      border: 1px solid var(--line);
+    }
+
+    .meta-k { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .meta-v { margin-top: 6px; font-size: 1.05rem; font-weight: 700; }
+
+    @media (max-width: 1100px) {
+      #main-display { padding-right: 28px; }
+      #floorplan-canvas, .grid-container { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="sidepanel-mount"></div>
+
+  <main id="main-display">
+    <section id="hud-zone-banner">WAITING FOR DATA MATRIX...</section>
+
+    <section class="grid-container">
+      <article class="card">
+        <h3>Node 1 Signal</h3>
+        <div class="metric-val" id="node1-rssi">-- dBm</div>
+        <div class="metric-sub" id="node1-raw">raw -- dBm</div>
+      </article>
+      <article class="card">
+        <h3>Node 2 Signal</h3>
+        <div class="metric-val" id="node2-rssi">-- dBm</div>
+        <div class="metric-sub" id="node2-raw">raw -- dBm</div>
+      </article>
+      <article class="card">
+        <h3>Transport</h3>
+        <div class="metric-val" id="active-port">--</div>
+        <div class="metric-sub" id="last-update">awaiting packet</div>
+      </article>
+    </section>
+
+    <section id="floorplan-canvas">
+      <div id="canvas-container"></div>
+      <div id="map">
+        <div class="zone zone1">Zone 1<br>MAIN JESSE</div>
+        <div class="zone zone2">Zone 2<br>UPSTAIRS</div>
+        <div class="zone zone3">Zone 3<br>OUTSIDE PERIMETER</div>
+        <div class="zone zone4">Zone 4<br>FAR OUTSIDE</div>
+        <div id="target-marker"></div>
+      </div>
+      <div id="map-meta">
+        <div class="meta-row">
+          <div class="meta-k">Active Zone</div>
+          <div class="meta-v" id="active-zone-label">OFFLINE</div>
+        </div>
+        <div class="meta-row">
+          <div class="meta-k">Calibration Note</div>
+          <div class="meta-v">Zone thresholds are driven by RSSI fingerprinting, not 2D triangulation.</div>
+        </div>
+        <div class="meta-row">
+          <div class="meta-k">Floorplan Hooks</div>
+          <div class="meta-v" id="edit-mode-hint">Edit mode off.</div>
+        </div>
+        <div class="meta-row">
+          <div class="meta-k">Residual Overlay</div>
+          <div class="meta-v" id="residual-mode-hint">Residual vectors enabled.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

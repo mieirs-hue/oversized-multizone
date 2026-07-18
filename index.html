@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sentry Matrix Command Station</title>
+  <style>
+    :root {
+      --bg: #091018;
+      --panel: #121c28;
+      --panel-2: #162433;
+      --line: #284157;
+      --text: #d7e7f5;
+      --muted: #89a6bf;
+      --green: #38d27a;
+      --blue: #59b7ff;
+      --amber: #ffc857;
+      --red: #ff6b6b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top right, rgba(89, 183, 255, 0.16), transparent 28%),
+        radial-gradient(circle at bottom left, rgba(56, 210, 122, 0.1), transparent 24%),
+        var(--bg);
+      display: grid;
+      grid-template-columns: 320px 1fr;
+    }
+
+    #side-panel {
+      background: rgba(11, 18, 28, 0.92);
+      border-right: 1px solid var(--line);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    #main-display {
+      padding: 28px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 20px;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 1.15rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue); }
+    h2 { font-size: 0.95rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .divider { height: 1px; background: var(--line); }
+
+    .easy-btn {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    }
+
+    .easy-btn:hover { transform: translateY(-1px); border-color: var(--blue); }
+    .easy-btn.active { border-color: var(--green); background: rgba(56, 210, 122, 0.14); }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: #64798d;
+      box-shadow: 0 0 0 transparent;
+    }
+
+    .easy-btn.active .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(56, 210, 122, 0.75);
+    }
+
+    .stack { display: grid; gap: 10px; }
+    .status-box, .card, #hud-zone-banner, #floorplan-canvas {
+      background: rgba(18, 28, 40, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.02), 0 18px 40px rgba(0,0,0,0.25);
+    }
+
+    .status-box {
+      padding: 16px;
+      display: grid;
+      gap: 6px;
+    }
+
+    #connection-status { font-weight: 800; color: var(--red); }
+    #socket-url { color: var(--muted); font-family: Consolas, monospace; font-size: 0.9rem; }
+
+    #hud-zone-banner {
+      padding: 26px;
+      font-size: clamp(1.4rem, 2vw, 2.1rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card { padding: 18px; }
+    .metric-val {
+      margin-top: 12px;
+      font-size: 2rem;
+      font-family: Consolas, monospace;
+      color: var(--amber);
+    }
+
+    .metric-sub {
+      margin-top: 6px;
+      color: var(--muted);
+      font-family: Consolas, monospace;
+      font-size: 0.9rem;
+    }
+
+    #floorplan-canvas {
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+      align-items: stretch;
+      min-height: 340px;
+    }
+
+    #map {
+      position: relative;
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+      background:
+        linear-gradient(180deg, rgba(89,183,255,0.06), rgba(89,183,255,0.02)),
+        #07111a;
+      overflow: hidden;
+    }
+
+    .zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-align: center;
+      border-right: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .zone.zone1 { left: 0; width: 26%; background: rgba(56, 210, 122, 0.14); }
+    .zone.zone2 { left: 26%; width: 24%; background: rgba(89, 183, 255, 0.12); }
+    .zone.zone3 { left: 50%; width: 24%; background: rgba(255, 200, 87, 0.12); }
+    .zone.zone4 { right: 0; width: 26%; background: rgba(255, 107, 107, 0.12); border-right: 0; }
+
+    #target-marker {
+      position: absolute;
+      top: 20px;
+      left: 13%;
+      width: 22px;
+      height: 22px;
+      border: 3px solid #fff;
+      border-radius: 999px;
+      box-shadow: 0 0 0 8px rgba(255,255,255,0.08), 0 0 30px rgba(255,255,255,0.24);
+      transition: left 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    #map-meta {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+
+    .meta-row {
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(10, 18, 26, 0.8);
+      border: 1px solid var(--line);
+    }
+
+    .meta-k { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .meta-v { margin-top: 6px; font-size: 1.05rem; font-weight: 700; }
+
+    @media (max-width: 980px) {
+      body { grid-template-columns: 1fr; }
+      #floorplan-canvas, .grid-container { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside id="side-panel">
+    <h1>Command Station</h1>
+    <div class="divider"></div>
+    <div class="stack">
+      <button class="easy-btn" id="btn-calibrate" onclick="toggleSetting('btn-calibrate', 'CALIBRATION_MODE')">
+        <span>Recalibration Grid</span>
+        <span class="status-dot"></span>
+      </button>
+      <button class="easy-btn" id="btn-sentry" onclick="toggleSetting('btn-sentry', 'SENTRY_ALARM')">
+        <span>Sentry Audio Alerts</span>
+        <span class="status-dot"></span>
+      </button>
+      <button class="easy-btn" id="btn-densepose" onclick="toggleSetting('btn-densepose', 'DENSEPOSE_STREAM')">
+        <span>DensePose Overlay</span>
+        <span class="status-dot"></span>
+      </button>
+    </div>
+
+    <div class="status-box" style="margin-top:auto;">
+      <h2>Stream Status</h2>
+      <div id="connection-status">DISCONNECTED</div>
+      <div id="socket-url">searching ports 8765-8774</div>
+    </div>
+  </aside>
+
+  <main id="main-display">
+    <section id="hud-zone-banner">WAITING FOR DATA MATRIX...</section>
+
+    <section class="grid-container">
+      <article class="card">
+        <h3>Node 1 Signal</h3>
+        <div class="metric-val" id="node1-rssi">-- dBm</div>
+        <div class="metric-sub" id="node1-raw">raw -- dBm</div>
+      </article>
+      <article class="card">
+        <h3>Node 2 Signal</h3>
+        <div class="metric-val" id="node2-rssi">-- dBm</div>
+        <div class="metric-sub" id="node2-raw">raw -- dBm</div>
+      </article>
+      <article class="card">
+        <h3>Transport</h3>
+        <div class="metric-val" id="active-port">--</div>
+        <div class="metric-sub" id="last-update">awaiting packet</div>
+      </article>
+    </section>
+
+    <section id="floorplan-canvas">
+      <div id="map">
+        <div class="zone zone1">Zone 1<br>MAIN JESSE</div>
+        <div class="zone zone2">Zone 2<br>UPSTAIRS</div>
+        <div class="zone zone3">Zone 3<br>OUTSIDE PERIMETER</div>
+        <div class="zone zone4">Zone 4<br>FAR OUTSIDE</div>
+        <div id="target-marker"></div>
+      </div>
+      <div id="map-meta">
+        <div class="meta-row">
+          <div class="meta-k">Active Zone</div>
+          <div class="meta-v" id="active-zone-label">OFFLINE</div>
+        </div>
+        <div class="meta-row">
+          <div class="meta-k">Calibration Note</div>
+          <div class="meta-v">Zone thresholds are driven by RSSI fingerprinting, not 2D triangulation.</div>
+        </div>
+        <div class="meta-row">
+          <div class="meta-k">Layout Status</div>
+          <div class="meta-v">This panel is ready to be re-skinned once you give the true footprint.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const HOST = window.location.hostname || 'localhost';
+    const PORT_CANDIDATES = [8765, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774];
+    const statusDiv = document.getElementById('connection-status');
+    const socketUrlDiv = document.getElementById('socket-url');
+    const banner = document.getElementById('hud-zone-banner');
+    const marker = document.getElementById('target-marker');
+    const activeZoneLabel = document.getElementById('active-zone-label');
+    const activePort = document.getElementById('active-port');
+    const lastUpdate = document.getElementById('last-update');
+    let ws;
+    let activeSocketUrl = null;
+
+    function zoneColor(zone) {
+      if (zone.includes('ZONE 1')) return '#38d27a';
+      if (zone.includes('ZONE 2')) return '#59b7ff';
+      if (zone.includes('ZONE 3')) return '#ffc857';
+      if (zone.includes('ZONE 4')) return '#ff6b6b';
+      return '#89a6bf';
+    }
+
+    function markerLeft(zone) {
+      if (zone.includes('ZONE 1')) return '13%';
+      if (zone.includes('ZONE 2')) return '38%';
+      if (zone.includes('ZONE 3')) return '62%';
+      if (zone.includes('ZONE 4')) return '87%';
+      return '50%';
+    }
+
+    function syncButtons(controls = {}) {
+      const mapping = {
+        'btn-calibrate': 'CALIBRATION_MODE',
+        'btn-sentry': 'SENTRY_ALARM',
+        'btn-densepose': 'DENSEPOSE_STREAM',
+      };
+
+      Object.entries(mapping).forEach(([buttonId, controlKey]) => {
+        const btn = document.getElementById(buttonId);
+        btn.classList.toggle('active', Boolean(controls[controlKey]));
+      });
+    }
+
+    function updateUi(data) {
+      const zone = data.active_zone || 'OFFLINE';
+      const color = zoneColor(zone);
+      banner.textContent = zone;
+      banner.style.color = color;
+      banner.style.borderColor = color;
+      activeZoneLabel.textContent = zone;
+      activeZoneLabel.style.color = color;
+      marker.style.left = markerLeft(zone);
+      marker.style.background = color;
+      marker.style.boxShadow = `0 0 0 8px rgba(255,255,255,0.08), 0 0 30px ${color}`;
+
+      document.getElementById('node1-rssi').textContent = `${data.nodes.node_1.smoothed.toFixed(1)} dBm`;
+      document.getElementById('node2-rssi').textContent = `${data.nodes.node_2.smoothed.toFixed(1)} dBm`;
+      document.getElementById('node1-raw').textContent = `raw ${data.nodes.node_1.raw.toFixed(1)} dBm`;
+      document.getElementById('node2-raw').textContent = `raw ${data.nodes.node_2.raw.toFixed(1)} dBm`;
+      activePort.textContent = `:${data.ws_port || activeSocketUrl?.split(':').pop() || '--'}`;
+      lastUpdate.textContent = `packet ${new Date((data.timestamp || Date.now()/1000) * 1000).toLocaleTimeString()}`;
+      syncButtons(data.controls || {});
+    }
+
+    function toggleSetting(elementId, commandName) {
+      const btn = document.getElementById(elementId);
+      const nextValue = !btn.classList.contains('active');
+      btn.classList.toggle('active', nextValue);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ action: commandName, value: nextValue }));
+      }
+    }
+
+    function connectToPort(index = 0) {
+      if (index >= PORT_CANDIDATES.length) {
+        statusDiv.textContent = 'DISCONNECTED';
+        statusDiv.style.color = '#ff6b6b';
+        socketUrlDiv.textContent = 'no websocket endpoint found';
+        setTimeout(() => connectToPort(0), 3000);
+        return;
+      }
+
+      const port = PORT_CANDIDATES[index];
+      const url = `ws://${HOST}:${port}`;
+      socketUrlDiv.textContent = url;
+      const candidate = new WebSocket(url);
+
+      candidate.onopen = () => {
+        ws = candidate;
+        activeSocketUrl = url;
+        statusDiv.textContent = 'CONNECTED TO JETSON';
+        statusDiv.style.color = '#38d27a';
+        socketUrlDiv.textContent = url;
+      };
+
+      candidate.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        updateUi(data);
+      };
+
+      candidate.onerror = () => {
+        candidate.close();
+      };
+
+      candidate.onclose = () => {
+        if (activeSocketUrl === url) {
+          activeSocketUrl = null;
+          statusDiv.textContent = 'RECONNECTING';
+          statusDiv.style.color = '#ffc857';
+          setTimeout(() => connectToPort(0), 1500);
+        } else {
+          connectToPort(index + 1);
+        }
+      };
+    }
+
+    connectToPort();
+  </script>
+</body>
+</html>
